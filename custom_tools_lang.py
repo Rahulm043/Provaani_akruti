@@ -373,13 +373,15 @@ class CustomToolManager:
             import asyncio
             code = str(function_call_params.arguments.get("language", "en")).lower().strip()
             lang = lang_map.get(code, Language.EN)
-            logger.info(f"LLM Function Call EXECUTED: set_language -> {code} ({lang})")
+            voice = "harleen" if code == "bn" else "meher"
+            logger.info(f"LLM Function Call EXECUTED: set_language -> {code} ({lang}, voice={voice})")
             try:
                 if hasattr(self._engine, "call_worker") and self._engine.call_worker is not None:
                     await self._engine.call_worker.queue_frame(
                         TTSUpdateSettingsFrame(
                             delta=SmallestTTSSettings(
                                 language=lang,
+                                voice=voice,
                             )
                         )
                     )

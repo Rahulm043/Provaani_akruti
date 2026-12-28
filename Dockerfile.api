@@ -4,6 +4,7 @@ COPY prompt_compiler_live.py /app/api/services/prompt_compiler.py
 COPY main_routes_clinic.py /app/api/routes/main.py
 COPY clinic_routes.py /app/api/routes/clinic.py
 COPY custom_tools_lang.py /app/api/services/workflow/pipecat_engine_custom_tools.py
+COPY pipecat_engine_lang.py /app/api/services/workflow/pipecat_engine.py
 COPY service_factory_num_en.py /app/api/services/pipecat/service_factory.py
 USER root
 COPY cleanup_retention.py /app/cleanup_retention.py

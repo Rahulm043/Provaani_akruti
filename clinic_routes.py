@@ -42,6 +42,7 @@ async def _ensure_appointments_table(session):
 # =====================================================================
 from api.services.prompt_compiler import (
     DEFAULT_CLINIC_SETTINGS,
+    compile_language_prompt,
     compile_unified_prompt,
     format_schedule_for_template,
     get_cached_clinic_settings,
@@ -263,8 +264,18 @@ async def update_clinic_settings(
             nodes = wf_json.get("nodes", [])
             for node in nodes:
                 node_data = node.get("data", {})
-                if node.get("type") in ("startCall", "agentNode") or node_data.get("is_start") or node.get("id") == "1":
+                node_name = (node_data.get("name") or "").lower()
+                if "greeter" in node_name:
+                    continue
+                if "hindi" in node_name:
+                    node["data"]["prompt"] = compile_language_prompt(settings_dict, "hi")
+                elif "bengali" in node_name or "bangla" in node_name:
+                    node["data"]["prompt"] = compile_language_prompt(settings_dict, "bn")
+                elif "english" in node_name:
+                    node["data"]["prompt"] = compile_language_prompt(settings_dict, "en")
+                elif node.get("type") in ("startCall", "agentNode") or node_data.get("is_start") or node.get("id") == "1":
                     node["data"]["prompt"] = new_prompt
+                if node.get("type") in ("startCall", "agentNode") or node_data.get("is_start"):
                     tools = list(node_data.get("tool_uuids") or [])
                     # In Phase 1, booking is disabled over phone
                     tools = [t for t in tools if t != BOOK_APPOINTMENT_TOOL_UUID]
