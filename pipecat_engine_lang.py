@@ -1533,18 +1533,20 @@ class PipecatEngine:
         await self._setup_llm_context(node)
 
     async def _apply_node_language(self, node: Node) -> None:
-        """Switch Smallest STT/TTS language and voice when entering a language-specific node."""
+        """Switch Smallest TTS language (and optionally STT) when entering a language-specific node."""
         name_lower = (node.name or "").lower()
         if "hindi" in name_lower:
-            code, voice = "hi", "meher"
+            code = "hi"
         elif "bengali" in name_lower or "bangla" in name_lower:
-            code, voice = "bn", "harleen"
+            code = "bn"
         elif "english" in name_lower:
-            code, voice = "en", "meher"
+            code = "en"
         else:
             return
 
+        voice = "harleen"
         try:
+            import os
             from pipecat.frames.frames import STTUpdateSettingsFrame, TTSUpdateSettingsFrame
             from pipecat.services.smallest.stt import SmallestSTTSettings
             from pipecat.services.smallest.tts import SmallestTTSSettings
@@ -1554,22 +1556,26 @@ class PipecatEngine:
             lang_val = lang_map[code]
             cw = getattr(self, "call_worker", None)
             if cw is not None:
-                logger.info(f"Node-based language switch: {node.name} -> {code} (voice={voice})")
+                switch_stt = os.getenv("ENABLE_DYNAMIC_STT_SWITCH", "false").lower() == "true"
+                logger.info(
+                    f"Node-based language switch: {node.name} -> {code} (voice={voice}, stt_switch={switch_stt})"
+                )
                 await cw.queue_frame(
                     TTSUpdateSettingsFrame(
                         delta=SmallestTTSSettings(language=lang_val, voice=voice)
                     )
                 )
 
-                async def _switch_stt_bg() -> None:
-                    try:
-                        await cw.queue_frame(
-                            STTUpdateSettingsFrame(delta=SmallestSTTSettings(language=lang_val))
-                        )
-                    except Exception as exc:
-                        logger.error(f"Background node STT switch failed: {exc}")
+                if switch_stt:
+                    async def _switch_stt_bg() -> None:
+                        try:
+                            await cw.queue_frame(
+                                STTUpdateSettingsFrame(delta=SmallestSTTSettings(language=lang_val))
+                            )
+                        except Exception as exc:
+                            logger.error(f"Background node STT switch failed: {exc}")
 
-                asyncio.create_task(_switch_stt_bg())
+                    asyncio.create_task(_switch_stt_bg())
         except Exception as exc:
             logger.error(f"_apply_node_language failed for node {node.name}: {exc}")
 
