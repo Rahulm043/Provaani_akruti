@@ -248,7 +248,7 @@ async def update_clinic_settings(
                 SELECT wd.id, wd.workflow_id, wd.workflow_json 
                 FROM workflow_definitions wd
                 JOIN workflows w ON wd.workflow_id = w.id
-                WHERE (w.organization_id = :org_id OR :org_id IS NULL OR w.id IN (1, 2, 3, 4))
+                WHERE w.organization_id = :org_id
                   AND wd.status = 'published';
             """),
             {"org_id": org_id},

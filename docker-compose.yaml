@@ -16,6 +16,9 @@ services:
   postgres:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
+    mem_limit: 512m
+    cpu_shares: 1024
+    oom_score_adj: -300
     environment:
       POSTGRES_USER: postgres
       # Sourced from .env. Defaults to "postgres"
@@ -44,6 +47,9 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
+    mem_limit: 128m
+    cpu_shares: 1024
+    oom_score_adj: -300
     ports:
       - "127.0.0.1:6379:6379"
     command: >
@@ -60,6 +66,9 @@ services:
 
   minio:
     image: minio/minio
+    mem_limit: 384m
+    cpu_shares: 512
+    oom_score_adj: 0
     container_name: minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -150,6 +159,9 @@ services:
       dockerfile: Dockerfile.api
     image: dograhtest-custom-api:latest
     restart: unless-stopped
+    mem_limit: 1800m
+    cpu_shares: 2048
+    oom_score_adj: -500
     logging:
       driver: "json-file"
       options:
@@ -281,6 +293,9 @@ services:
     build: ./ui
     image: ${REGISTRY:-dograhai}/dograh-ui:latest
     restart: unless-stopped
+    mem_limit: 384m
+    cpu_shares: 256
+    oom_score_adj: 500
     logging:
       driver: "json-file"
       options:
@@ -322,6 +337,15 @@ services:
     build: ./custom-ui
     container_name: dograhtest-custom-ui
     restart: unless-stopped
+    mem_limit: 128m
+    cpu_shares: 256
+    oom_score_adj: 500
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /var/run/nginx.pid && kill -0 $(cat /var/run/nginx.pid)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     logging:
       driver: "json-file"
       options:
@@ -343,6 +367,15 @@ services:
     build: ./analysis-service
     container_name: dograhtest-analysis
     restart: unless-stopped
+    mem_limit: 256m
+    cpu_shares: 384
+    oom_score_adj: 300
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import socket; s=socket.create_connection(('127.0.0.1', 8001), 3); s.close()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     logging:
       driver: "json-file"
       options:
@@ -350,6 +383,8 @@ services:
         max-file: "3"
     ports:
       - "127.0.0.1:8001:8001"
+    volumes:
+      - analysis_data:/data
     environment:
       DB_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/postgres
       GOOGLE_API_KEY: "${GOOGLE_API_KEY:-REPLACED_GCP_API_KEY}"
@@ -423,6 +458,8 @@ volumes:
   nginx-generated:
     driver: local
   coturn-generated:
+    driver: local
+  analysis_data:
     driver: local
 
 networks:
