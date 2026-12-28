@@ -1,43 +1,82 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Play, Pause, Download, Volume2, VolumeX, Headphones, Loader2 } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { Play, Pause, Headphones, Loader2, RotateCw } from 'lucide-react';
 import { formatDuration, API_BASE } from '../utils/api.js';
 
 export default function RecordingPlayer({ publicToken, runId, defaultDuration }) {
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(defaultDuration || 0);
   const [isScrubbing, setIsScrubbing] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
   const [srcError, setSrcError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const audioRef = useRef(null);
+  const retryTimerRef = useRef(null);
 
-  const initialSrc = publicToken
-    ? `${API_BASE}/api/v1/public/download/workflow/${publicToken}/recording`
-    : runId
+  const primarySrc = runId
     ? `${API_BASE}/voice-audio/recordings/${runId}.wav`
+    : publicToken
+    ? `${API_BASE}/api/v1/public/download/workflow/${publicToken}/recording`
     : null;
 
-  const [activeSrc, setActiveSrc] = useState(initialSrc);
+  const [activeSrc, setActiveSrc] = useState(primarySrc);
 
   useEffect(() => {
-    const nextSrc = publicToken
-      ? `${API_BASE}/api/v1/public/download/workflow/${publicToken}/recording`
-      : runId
-      ? `${API_BASE}/voice-audio/recordings/${runId}.wav`
-      : null;
-    setActiveSrc(nextSrc);
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    setActiveSrc(primarySrc);
     setSrcError(false);
-    setIsLoading(true);
-  }, [publicToken, runId]);
+    setIsBuffering(false);
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(defaultDuration || 0);
+    setRetryCount(0);
+    return () => {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
+  }, [primarySrc, defaultDuration]);
+
+  const handleManualRetry = useCallback(() => {
+    setSrcError(false);
+    setIsBuffering(true);
+    setRetryCount((c) => c + 1);
+    const audio = audioRef.current;
+    if (audio && activeSrc) {
+      const sep = activeSrc.includes('?') ? '&' : '?';
+      audio.src = `${activeSrc.split('?')[0]}${sep}t=${Date.now()}`;
+      audio.load();
+      audio.play().then(() => {
+        setIsPlaying(true);
+        setIsBuffering(false);
+      }).catch(() => {
+        setIsBuffering(false);
+      });
+    }
+  }, [activeSrc]);
 
   const handleAudioError = () => {
-    if (runId && activeSrc && !activeSrc.includes('/voice-audio/')) {
-      setActiveSrc(`${API_BASE}/voice-audio/recordings/${runId}.wav`);
-    } else {
-      setIsLoading(false);
-      setSrcError(true);
+    setIsPlaying(false);
+    setIsBuffering(false);
+
+    if (publicToken && activeSrc && !activeSrc.includes('/public/download/')) {
+      setActiveSrc(`${API_BASE}/api/v1/public/download/workflow/${publicToken}/recording`);
+      return;
     }
+
+    if (retryCount < 2) {
+      const nextRetry = retryCount + 1;
+      setRetryCount(nextRetry);
+      retryTimerRef.current = setTimeout(() => {
+        const audio = audioRef.current;
+        if (audio && activeSrc) {
+          const base = activeSrc.split('?')[0];
+          audio.src = `${base}?r=${nextRetry}`;
+          audio.load();
+        }
+      }, 1500);
+      return;
+    }
+
+    setSrcError(true);
   };
 
   const handleTimeUpdate = () => {
@@ -47,26 +86,40 @@ export default function RecordingPlayer({ publicToken, runId, defaultDuration })
   };
 
   const handleLoadedMetadata = () => {
-    if (audioRef.current) {
-      setDuration(audioRef.current.duration || defaultDuration || 0);
-      setIsLoading(false);
+    if (audioRef.current && Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0) {
+      setDuration(audioRef.current.duration);
     }
+    setIsBuffering(false);
   };
 
   const handleEnded = () => {
     setIsPlaying(false);
+    setIsBuffering(false);
     setCurrentTime(0);
   };
 
-  const togglePlay = () => {
+  const togglePlay = async () => {
     const audio = audioRef.current;
-    if (!audio || isLoading) return;
+    if (!audio) return;
+
     if (isPlaying) {
       audio.pause();
       setIsPlaying(false);
-    } else {
-      audio.play().catch(console.error);
+      setIsBuffering(false);
+      return;
+    }
+
+    try {
+      if (audio.readyState === 0) {
+        setIsBuffering(true);
+        audio.load();
+      }
+      await audio.play();
       setIsPlaying(true);
+      setIsBuffering(false);
+    } catch (err) {
+      setIsPlaying(false);
+      setIsBuffering(false);
     }
   };
 
@@ -78,104 +131,87 @@ export default function RecordingPlayer({ publicToken, runId, defaultDuration })
     }
   };
 
-  const toggleMute = () => {
-    if (!audioRef.current) return;
-    audioRef.current.muted = !isMuted;
-    setIsMuted(!isMuted);
-  };
-
-  const handleDownload = (e) => {
-    e.stopPropagation();
-    if (!activeSrc) return;
-    window.open(activeSrc, '_blank');
-  };
-
   if (!activeSrc || srcError) {
     return (
       <div className="player-empty-state">
-        <Headphones size={16} aria-hidden="true" className="player-empty-icon" />
+        <Headphones size={15} aria-hidden="true" className="player-empty-icon" />
         <span className="player-empty-text">Audio recording unavailable</span>
+        {activeSrc && (
+          <button
+            type="button"
+            className="inline-transcript-expand"
+            onClick={handleManualRetry}
+            style={{ marginLeft: 'auto' }}
+          >
+            <RotateCw size={12} aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+        )}
       </div>
     );
   }
 
-  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-  const sliderBg = `linear-gradient(to right, #6366f1 0%, #6366f1 ${progressPercent}%, rgba(255, 255, 255, 0.12) ${progressPercent}%, rgba(255, 255, 255, 0.12) 100%)`;
+  const effectiveDuration = duration || defaultDuration || 0;
+  const progress = effectiveDuration > 0 ? Math.min(100, (currentTime / effectiveDuration) * 100) : 0;
 
   return (
-    <div className="simple-audio-player">
+    <div className="rp-bar">
       <audio
         ref={audioRef}
         src={activeSrc}
-        preload="auto"
+        preload="metadata"
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
+        onLoadedData={() => setIsBuffering(false)}
+        onCanPlay={() => setIsBuffering(false)}
+        onPlaying={() => {
+          setIsPlaying(true);
+          setIsBuffering(false);
+        }}
+        onWaiting={() => {
+          if (isPlaying) setIsBuffering(true);
+        }}
+        onPause={() => setIsPlaying(false)}
         onEnded={handleEnded}
-        onLoadStart={() => setIsLoading(true)}
-        onCanPlay={() => setIsLoading(false)}
         onError={handleAudioError}
       />
 
       <button
-        className="simple-play-btn"
+        className="rp-play"
         onClick={togglePlay}
-        disabled={isLoading}
-        title={isPlaying ? 'Pause audio' : 'Play audio'}
         aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
         type="button"
       >
-        {isLoading ? (
-          <Loader2 size={15} className="spinner-loader" aria-hidden="true" />
+        {isBuffering ? (
+          <Loader2 size={14} className="spinner-loader" aria-hidden="true" />
         ) : isPlaying ? (
-          <Pause size={15} aria-hidden="true" />
+          <Pause size={14} aria-hidden="true" />
         ) : (
-          <Play size={15} fill="currentColor" style={{ marginLeft: 1.5 }} aria-hidden="true" />
+          <Play size={14} fill="currentColor" style={{ marginLeft: 1.5 }} aria-hidden="true" />
         )}
       </button>
 
-      <div className="simple-track-wrap">
-        <input
-          type="range"
-          className="simple-slider"
-          min={0}
-          max={duration || 100}
-          step={0.1}
-          value={currentTime}
-          style={{ background: sliderBg }}
-          onChange={handleScrub}
-          onMouseDown={() => setIsScrubbing(true)}
-          onMouseUp={() => setIsScrubbing(false)}
-          onTouchStart={() => setIsScrubbing(true)}
-          onTouchEnd={() => setIsScrubbing(false)}
-          disabled={isLoading}
-          aria-label="Audio playback seeker"
-        />
-      </div>
+      <input
+        type="range"
+        className="rp-range"
+        min={0}
+        max={effectiveDuration || 100}
+        step={0.1}
+        value={currentTime}
+        style={{
+          background: `linear-gradient(to right, rgba(255, 255, 255, 0.85) ${progress}%, rgba(255, 255, 255, 0.14) ${progress}%)`,
+        }}
+        onChange={handleScrub}
+        onMouseDown={() => setIsScrubbing(true)}
+        onMouseUp={() => setIsScrubbing(false)}
+        onTouchStart={() => setIsScrubbing(true)}
+        onTouchEnd={() => setIsScrubbing(false)}
+        aria-label="Audio playback seeker"
+      />
 
-      <span className="simple-time" aria-live="off">
-        {isLoading ? '0s' : `${formatDuration(currentTime)} / ${formatDuration(duration)}`}
+      <span className="rp-time" aria-live="off">
+        {`${formatDuration(currentTime)} / ${formatDuration(effectiveDuration)}`}
       </span>
-
-      <button
-        className="simple-icon-btn"
-        onClick={toggleMute}
-        title={isMuted ? 'Unmute' : 'Mute'}
-        aria-label={isMuted ? 'Unmute' : 'Mute'}
-        type="button"
-      >
-        {isMuted ? <VolumeX size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
-      </button>
-
-      <button
-        className="simple-icon-btn"
-        onClick={handleDownload}
-        title="Download audio recording"
-        aria-label="Download audio recording"
-        type="button"
-      >
-        <Download size={15} aria-hidden="true" />
-      </button>
     </div>
   );
 }
-

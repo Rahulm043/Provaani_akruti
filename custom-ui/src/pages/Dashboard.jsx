@@ -3,7 +3,7 @@ import useSWR from 'swr';
 import { useNavigate } from 'react-router-dom';
 import {
   Phone, Clock, BarChart3, RefreshCw, Search, ChevronRight, ChevronDown,
-  Sparkles, Loader2, Calendar, MessageSquare, X
+  Activity, Loader2, Calendar, MessageSquare, X, AlertCircle
 } from 'lucide-react';
 
 import {
@@ -319,27 +319,49 @@ function InlineCallDetail({ run }) {
   }, [transcript, run]);
 
   return (
-    <div className="expanded-inline-bar fade-in">
-      {/* Row 1: 80% Audio Player / 20% Transcript Button */}
-      <div className="expanded-player-transcript-row">
-        <div className="player-col-80">
-          <RecordingPlayer publicToken={run.public_access_token} runId={run.id} defaultDuration={durationSec} />
-        </div>
-        <div className="transcript-col-20">
+    <div className="apple-call-detail fade-in">
+      <RecordingPlayer publicToken={run.public_access_token} runId={run.id} defaultDuration={durationSec} />
+
+      <div className="inline-transcript-section">
+        <div className="inline-transcript-header">
+          <span className="inline-transcript-title">
+            Transcript{parsedMessages.length > 0 ? ` (${parsedMessages.length})` : ''}
+          </span>
           <button
-            className="btn-transcript-trigger-compact"
+            className="inline-transcript-expand"
             onClick={() => setIsTranscriptModalOpen(true)}
             type="button"
-            aria-label={`Open transcript with ${parsedMessages.length} messages`}
-            title="View full conversation transcript"
+            aria-label="Open full transcript modal"
           >
-            <MessageSquare size={16} aria-hidden="true" />
-            <span>Transcript {parsedMessages.length > 0 ? `(${parsedMessages.length})` : ''}</span>
+            <MessageSquare size={13} aria-hidden="true" />
+            <span>Expand</span>
           </button>
+        </div>
+
+        <div className="inline-transcript-scroll" role="region" aria-label="Call transcript">
+          {transcriptLoading ? (
+            <div className="inline-transcript-empty">
+              <Loader2 size={14} className="spinner-loader" aria-hidden="true" />
+              <span>Loading transcript...</span>
+            </div>
+          ) : parsedMessages.length === 0 ? (
+            <div className="inline-transcript-empty">No transcript available for this call.</div>
+          ) : (
+            parsedMessages.map((msg, idx) => (
+              <div
+                key={idx}
+                className={`inline-msg-row ${msg.role === 'user' ? 'user' : msg.role === 'bot' ? 'bot' : 'system'}`}
+              >
+                <span className="inline-msg-sender">
+                  {msg.role === 'user' ? 'Caller' : msg.role === 'bot' ? 'Riya' : 'System'}
+                </span>
+                <div className="inline-msg-bubble">{msg.text}</div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
-      {/* Row 2: Ultra-Compact Metadata Row (Language, Procedure, WhatsApp Details) */}
       <div className="compact-meta-row">
         <span className="compact-meta-chip lang">
           <span className="meta-label">Language:</span>
@@ -355,7 +377,6 @@ function InlineCallDetail({ run }) {
         </span>
       </div>
 
-      {/* Standalone Decoupled Transcript Modal */}
       <TranscriptModal
         isOpen={isTranscriptModalOpen}
         onClose={() => setIsTranscriptModalOpen(false)}
@@ -389,24 +410,27 @@ export default function Dashboard() {
   }, [searchTerm]);
 
   // Fetch workflows
-  const { data: workflows } = useSWR('/api/v1/workflow/fetch', swrFetcher, { dedupingInterval: 60000 });
+  const { data: workflows, error: wfError } = useSWR('/api/v1/workflow/fetch', swrFetcher, { dedupingInterval: 60000 });
   const wfIds = (workflows || []).map(w => w.id);
 
   // Fetch runs for workflows
   const combinedFetcher = async () => {
     if (!wfIds.length) return [];
-    const results = await Promise.all(wfIds.map(wid =>
-      fetch(`/api/v1/workflow/${wid}/runs?limit=100`, {
+    const results = await Promise.all(wfIds.map(async wid => {
+      const r = await fetch(`/api/v1/workflow/${wid}/runs?limit=100`, {
         headers: { Authorization: `Bearer ${localStorage.getItem('dograh_token')}` },
-      }).then(r => r.json()).then(d => (d.runs || []).map(r => ({ ...r, _wfId: wid }))).catch(() => [])
-    ));
+      });
+      if (!r.ok) throw new Error(`Failed to load call logs (${r.status})`);
+      const d = await r.json();
+      return (d.runs || []).map(run => ({ ...run, _wfId: wid }));
+    }));
     const flat = results.flat();
     flat.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     return flat;
   };
 
 
-  const { data: allRuns = [], isLoading, mutate } = useSWR(
+  const { data: allRuns = [], isLoading, error: runsError, mutate } = useSWR(
     wfIds.length ? `all-runs:${wfIds.join(',')}` : null,
     combinedFetcher,
     { ...swrDefaults, refreshInterval: 10000 }
@@ -559,6 +583,19 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Error Banner */}
+      {(wfError || runsError) && (
+        <div className="api-error-banner" role="alert">
+          <div className="api-error-banner-text">
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>Unable to load latest call logs. Please check your connection and retry.</span>
+          </div>
+          <button type="button" className="btn-retry-inline" onClick={() => mutate()}>
+            <RefreshCw size={14} aria-hidden="true" /> Retry
+          </button>
+        </div>
+      )}
+
       {/* Metric Strip */}
       {isLoading ? <StatGridSkeleton count={4} /> : (
         <div className="stats-grid mobile-3-across" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
@@ -584,7 +621,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon indigo"><Sparkles size={18} aria-hidden="true" /></div>
+            <div className="stat-icon indigo"><Activity size={18} aria-hidden="true" /></div>
             <div>
               <div className="stat-value">{stats.totalMinutes} m</div>
               <div className="stat-label">Total Minutes</div>
@@ -612,7 +649,7 @@ export default function Dashboard() {
             <option value="failed">Incomplete</option>
             <option value="error">Timed Out</option>
           </select>
-          <div className="search-input-group" style={{ width: 280, flex: 'none' }}>
+          <div className="search-input-group dashboard-search-group">
             <Search size={14} aria-hidden="true" className="search-input-icon" />
             <input
               type="text"

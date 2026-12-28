@@ -13,33 +13,49 @@ const NAV_ITEMS = [
   { path: '/', icon: Bot, label: 'Call Logs' },
   { path: '/usage', icon: BarChart3, label: 'Usage' },
   { path: '/clinic-details', icon: Building2, label: 'Clinic Details' },
+  { path: '/appointments', icon: CalendarClock, label: 'Appointments' },
 ];
 
 function MobileTopHeader({ onLogout }) {
   return (
     <header className="mobile-top-navbar">
-      <div className="mobile-brand-wrap">
-        <img
-          src="/logo.png"
-          alt="Provaani Logo"
-          className="mobile-brand-img"
-        />
-        <div className="mobile-brand-text">
-          <h1 className="mobile-brand-title">Provaani</h1>
-          <span className="mobile-brand-sub">Voice AI Receptionist</span>
+      <div className="mobile-top-bar-row">
+        <div className="mobile-brand-wrap">
+          <img
+            src="/logo.png"
+            alt="Provaani Logo"
+            className="mobile-brand-img"
+          />
+          <div className="mobile-brand-text">
+            <h1 className="mobile-brand-title">Provaani</h1>
+            <span className="mobile-brand-sub">Voice AI Receptionist</span>
+          </div>
+        </div>
+        <div className="mobile-header-actions">
+          <button
+            className="mobile-logout-btn"
+            onClick={onLogout}
+            title="Sign Out"
+            aria-label="Sign Out"
+            type="button"
+          >
+            <LogOut size={16} aria-hidden="true" />
+          </button>
         </div>
       </div>
-      <div className="mobile-header-actions">
-        <button
-          className="mobile-logout-btn"
-          onClick={onLogout}
-          title="Sign Out"
-          aria-label="Sign Out"
-          type="button"
-        >
-          <LogOut size={16} aria-hidden="true" />
-        </button>
-      </div>
+      <nav className="mobile-nav-strip" aria-label="Mobile Navigation">
+        {NAV_ITEMS.map(({ path, icon: Icon, label }) => (
+          <NavLink
+            key={path}
+            to={path}
+            end={path === '/'}
+            className={({ isActive }) => `mobile-nav-pill ${isActive ? 'active' : ''}`}
+          >
+            <Icon size={14} aria-hidden="true" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
     </header>
   );
 }
@@ -127,7 +143,7 @@ function AppContent() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/usage" element={<Usage />} />
           <Route path="/clinic-details" element={<ClinicDetails />} />
-          <Route path="/appointments" element={<Navigate to="/clinic-details" replace />} />
+          <Route path="/appointments" element={<Appointments />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

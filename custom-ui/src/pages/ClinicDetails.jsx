@@ -324,7 +324,7 @@ export default function ClinicDetails() {
       <div className="clinic-settings-header">
         <div>
           <div className="clinic-header-badge">
-            <Sparkles size={14} /> Clinic Profile
+            <Building2 size={14} /> Clinic Profile
           </div>
           <h1 className="clinic-page-title">Clinic Details</h1>
           <p className="clinic-page-subtitle">

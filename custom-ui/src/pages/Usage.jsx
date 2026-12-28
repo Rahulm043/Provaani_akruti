@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import useSWR from 'swr';
-import { Phone, Clock, BarChart3, RefreshCw, ChevronDown, ChevronRight, Sparkles, CreditCard } from 'lucide-react';
+import { Phone, Clock, BarChart3, RefreshCw, ChevronDown, ChevronRight, Gauge, CreditCard, AlertCircle } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts';
 
 import {
@@ -80,24 +80,24 @@ export default function Usage() {
   const currentSelectedPeriod = periods[selectedPeriodIdx] || periods[0];
 
   // Fetch workflows to retrieve runs
-  const { data: workflows } = useSWR('/api/v1/workflow/fetch', swrFetcher, { dedupingInterval: 60000 });
+  const { data: workflows, error: wfError } = useSWR('/api/v1/workflow/fetch', swrFetcher, { dedupingInterval: 60000 });
   const wfIds = (workflows || []).map(w => w.id);
 
   // Fetch runs for all active workflows using authFetch
   const combinedFetcher = async () => {
     if (!wfIds.length) return [];
-    const results = await Promise.all(wfIds.map(wid =>
-      authFetch(`/api/v1/workflow/${wid}/runs?limit=100`)
-        .then(r => (r.ok ? r.json() : { runs: [] }))
-        .then(d => (d.runs || []).map(r => ({ ...r, _wfId: wid })))
-        .catch(() => [])
-    ));
+    const results = await Promise.all(wfIds.map(async wid => {
+      const r = await authFetch(`/api/v1/workflow/${wid}/runs?limit=100`);
+      if (!r.ok) throw new Error(`Failed to load usage (${r.status})`);
+      const d = await r.json();
+      return (d.runs || []).map(run => ({ ...run, _wfId: wid }));
+    }));
     const flat = results.flat();
     flat.sort((a, b) => (parseSafeDate(b.created_at)?.getTime() || 0) - (parseSafeDate(a.created_at)?.getTime() || 0));
     return flat;
   };
 
-  const { data: allRuns = [], isLoading, mutate } = useSWR(
+  const { data: allRuns = [], isLoading, error: runsError, mutate } = useSWR(
     wfIds.length ? `usage-runs:${wfIds.join(',')}` : null,
     combinedFetcher,
     { ...swrDefaults, refreshInterval: 10000 }
@@ -231,6 +231,17 @@ export default function Usage() {
   return (
     <div className="fade-in">
       {/* Header */}
+      {(wfError || runsError) && (
+        <div className="api-error-banner" role="alert">
+          <div className="api-error-banner-text">
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>Unable to load usage metrics. Please retry.</span>
+          </div>
+          <button type="button" className="btn-retry-inline" onClick={() => mutate()}>
+            <RefreshCw size={14} aria-hidden="true" /> Retry
+          </button>
+        </div>
+      )}
       <div className="page-header mb-4" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <div className="flex align-items-center gap-2" style={{ marginBottom: '0.35rem' }}>
@@ -312,7 +323,7 @@ export default function Usage() {
           </div>
           {currentStats.extraMins > 0 && (
             <div className="overage-alert-pill">
-              <Sparkles size={14} aria-hidden="true" />
+              <AlertCircle size={14} aria-hidden="true" />
               <span>Additional Usage Charge: Rs. {currentStats.overageCost.toFixed(2)} (at Rs. {OVERAGE_RATE}/min)</span>
             </div>
           )}
@@ -344,7 +355,7 @@ export default function Usage() {
             </div>
           </div>
           <div className="stat-card">
-            <div className="stat-icon indigo"><Sparkles size={18} aria-hidden="true" /></div>
+            <div className="stat-icon indigo"><Gauge size={18} aria-hidden="true" /></div>
             <div>
               <div className="stat-value">{currentStats.totalMinutes} m</div>
               <div className="stat-label">Talk Minutes</div>

@@ -46,7 +46,8 @@ export const swrDefaults = {
   fetcher: swrFetcher,
   dedupingInterval: 5000,
   revalidateOnFocus: true,
-  shouldRetryOnError: false,
+  shouldRetryOnError: true,
+  errorRetryCount: 2,
 };
 
 export { API_BASE };
