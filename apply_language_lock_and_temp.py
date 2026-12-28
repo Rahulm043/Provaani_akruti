@@ -42,7 +42,7 @@ async def main():
                         "tts": {
                             "provider": "smallest",
                             "model": "lightning_v3.1_pro",
-                            "voice": "meher",
+                            "voice": "harleen",
                             "language": "auto",
                             "speed": 0.9,
                             "api_key": [SMALLEST_KEY]

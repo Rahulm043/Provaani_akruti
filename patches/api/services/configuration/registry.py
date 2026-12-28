@@ -44,7 +44,7 @@ from api.services.configuration.options import (
     SARVAM_STT_LANGUAGES_V25,
     SARVAM_STT_MODELS,
     SARVAM_TTS_MODELS,
-    SARVAM_V2_VOICES,
+    SARVAM_V4_VOICES,
     SARVAM_V3_VOICES,
     SMALLEST_TTS_LANGUAGES,
     SMALLEST_TTS_MODELS,
@@ -1147,10 +1147,10 @@ class SarvamTTSConfiguration(BaseTTSConfiguration):
         default="anushka",
         description="Sarvam voice name or custom voice ID.",
         json_schema_extra={
-            "examples": SARVAM_V2_VOICES,
+            "examples": SARVAM_V4_VOICES,
             "allow_custom_input": True,
             "model_options": {
-                "bulbul:v2": SARVAM_V2_VOICES,
+                "bulbul:v2": SARVAM_V4_VOICES,
                 "bulbul:v3": SARVAM_V3_VOICES,
             },
         },

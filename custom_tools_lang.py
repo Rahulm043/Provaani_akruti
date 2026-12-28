@@ -374,10 +374,9 @@ class CustomToolManager:
             import os
             code = str(function_call_params.arguments.get("language", "en")).lower().strip()
             lang = lang_map.get(code, Language.EN)
-            voice = "harleen"
             switch_stt = os.getenv("ENABLE_DYNAMIC_STT_SWITCH", "false").lower() == "true"
             logger.info(
-                f"LLM Function Call EXECUTED: set_language -> {code} ({lang}, voice={voice}, stt_switch={switch_stt})"
+                f"LLM Function Call EXECUTED: set_language -> {code} ({lang}, stt_switch={switch_stt})"
             )
             try:
                 if hasattr(self._engine, "call_worker") and self._engine.call_worker is not None:
@@ -385,7 +384,6 @@ class CustomToolManager:
                         TTSUpdateSettingsFrame(
                             delta=SmallestTTSSettings(
                                 language=lang,
-                                voice=voice,
                             )
                         )
                     )

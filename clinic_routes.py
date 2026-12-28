@@ -422,13 +422,13 @@ async def get_appointments(
 @router.post("/appointments/book")
 async def book_appointment(
     payload: BookAppointmentPayload,
-    request: Request,
+    user: UserModel = Depends(get_user),
 ) -> Dict[str, Any]:
     """
-    Dual-access endpoint for booking patient consultations (Staff Dashboard & Voice AI Agent).
+    Authenticated endpoint for booking patient consultations (Staff Dashboard).
     Enforces strict two-level validation against clinic hours and weekly chunk sessions.
     """
-    org_id = await _resolve_org_id(request)
+    org_id = user.selected_organization_id
     
     # 1. Fetch clinic configuration
     settings_dict = DEFAULT_CLINIC_SETTINGS

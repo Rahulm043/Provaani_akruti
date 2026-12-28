@@ -76,7 +76,7 @@ async def warm_smallest_tts(client: httpx.AsyncClient):
         resp = await client.post(
             "https://api.smallest.ai/waves/v1/tts",
             headers={"Authorization": f"Bearer {SMALLEST_API_KEY}", "Content-Type": "application/json"},
-            json={"text": "hi", "voice_id": "meher", "speed": 1.0},
+            json={"text": "hi", "voice_id": "harleen", "speed": 1.0},
             timeout=8.0
         )
         logging.info(f"[Warmup] Smallest TTS: {resp.status_code} in {time.time()-t0:.3f}s")

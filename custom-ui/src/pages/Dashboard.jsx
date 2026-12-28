@@ -242,7 +242,8 @@ function InlineCallDetail({ run }) {
       }
       if (!text && runId) {
         try {
-          const r = await fetch(`${API_BASE}/voice-audio/transcripts/${runId}.txt`);
+          const tok = localStorage.getItem('dograh_token');
+          const r = await fetch(`${API_BASE}/voice-audio/transcripts/${runId}.txt`, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
           if (r.ok) text = await r.text();
         } catch { /* ignore */ }
       }

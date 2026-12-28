@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Play, Pause, Headphones, Loader2, RotateCw } from 'lucide-react';
-import { formatDuration, API_BASE } from '../utils/api.js';
+import { formatDuration, API_BASE, getToken } from '../utils/api.js';
 
 export default function RecordingPlayer({ publicToken, runId, defaultDuration }) {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -19,21 +19,55 @@ export default function RecordingPlayer({ publicToken, runId, defaultDuration })
     ? `${API_BASE}/api/v1/public/download/workflow/${publicToken}/recording`
     : null;
 
-  const [activeSrc, setActiveSrc] = useState(primarySrc);
+  const [activeSrc, setActiveSrc] = useState(null);
 
   useEffect(() => {
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-    setActiveSrc(primarySrc);
+    let cancelled = false;
+    let blobUrl = null;
     setSrcError(false);
     setIsBuffering(false);
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(defaultDuration || 0);
     setRetryCount(0);
+
+    if (runId) {
+      setActiveSrc(null);
+      setIsBuffering(true);
+      const token = getToken();
+      fetch(`${API_BASE}/voice-audio/recordings/${runId}.wav`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.blob();
+        })
+        .then((blob) => {
+          if (cancelled) return;
+          blobUrl = URL.createObjectURL(blob);
+          setActiveSrc(blobUrl);
+          setIsBuffering(false);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (publicToken) {
+            setActiveSrc(`${API_BASE}/api/v1/public/download/workflow/${publicToken}/recording`);
+          } else {
+            setSrcError(true);
+          }
+          setIsBuffering(false);
+        });
+    } else {
+      setActiveSrc(primarySrc);
+    }
+
     return () => {
+      cancelled = true;
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [primarySrc, defaultDuration]);
+  }, [primarySrc, runId, publicToken, defaultDuration]);
 
   const handleManualRetry = useCallback(() => {
     setSrcError(false);

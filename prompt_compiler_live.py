@@ -207,13 +207,13 @@ def compute_live_clinic_state_from_settings(
         b_name, _, end_t = open_now_branches[0]
         immediate_answer_en = f"{doc_display} is available right now today at {b_name} until {_format_time_natural_dt(end_t)}."
         immediate_answer_hi = f"डॉक्टर आनंद आज {_branch_loc_hi(b_name)} {_format_time_natural_hi(end_t)} तक उपलब्ध हैं।"
-        immediate_answer_bn = f"ডাক্তার আনন্দ আজ {_branch_loc_bn(b_name)} {_format_time_natural_bn(end_t)} পর্যন্ত উপলব্ধ আছেন।"
+        immediate_answer_bn = f"ডাক্তার আনন্দ আজ {_branch_loc_bn(b_name)} {_format_time_natural_bn(end_t)} পর্যন্ত আছেন।"
     elif upcoming_today_branches:
         b_name, start_t, end_t = upcoming_today_branches[0]
         status_line = f"OPENS TODAY at {_format_time_natural_dt(start_t)} ({b_name})"
         immediate_answer_en = f"{doc_display} will be available today at {b_name} from {_format_time_natural_dt(start_t)} to {_format_time_natural_dt(end_t)}."
         immediate_answer_hi = f"डॉक्टर आनंद आज {_branch_loc_hi(b_name)} {_format_time_natural_hi(start_t)} से {_format_time_natural_hi(end_t)} तक उपलब्ध रहेंगे।"
-        immediate_answer_bn = f"ডাক্তার আনন্দ আজ {_branch_loc_bn(b_name)} {_format_time_natural_bn(start_t)} থেকে {_format_time_natural_bn(end_t)} পর্যন্ত উপলব্ধ থাকবেন।"
+        immediate_answer_bn = f"ডাক্তার আনন্দ আজ {_branch_loc_bn(b_name)} {_format_time_natural_bn(start_t)} থেকে {_format_time_natural_bn(end_t)} পর্যন্ত থাকবেন।"
     else:
         next_slot_info = None
         for days_ahead in range(1, 8):
@@ -241,7 +241,7 @@ def compute_live_clinic_state_from_settings(
             day_ref_bn = "আগামীকাল" if days_ahead == 1 else f"আগামী {BN_DAYS[n_idx]}"
             immediate_answer_en = f"The clinic is currently closed. {doc_display} will next be available {day_ref_en} ({n_day}) from {_format_time_natural_dt(n_start)} to {_format_time_natural_dt(n_end)} at {n_branch}."
             immediate_answer_hi = f"क्लिनिक अभी बंद है। डॉक्टर आनंद {day_ref_hi} {_branch_loc_hi(n_branch)} {_format_time_natural_hi(n_start)} से {_format_time_natural_hi(n_end)} तक उपलब्ध रहेंगे।"
-            immediate_answer_bn = f"ক্লিনিক এখন বন্ধ রয়েছে। ডাক্তার আনন্দ {day_ref_bn} {_branch_loc_bn(n_branch)} {_format_time_natural_bn(n_start)} থেকে {_format_time_natural_bn(n_end)} পর্যন্ত উপলব্ধ থাকবেন।"
+            immediate_answer_bn = f"ক্লিনিক এখন বন্ধ রয়েছে। ডাক্তার আনন্দ {day_ref_bn} {_branch_loc_bn(n_branch)} {_format_time_natural_bn(n_start)} থেকে {_format_time_natural_bn(n_end)} পর্যন্ত থাকবেন।"
         else:
             immediate_answer_en = "The clinic is currently closed. Please contact our reception desk."
             immediate_answer_hi = "क्लिनिक अभी बंद है। कृपया हमारे रिसेप्शन डेस्क से संपर्क करें।"
@@ -511,10 +511,10 @@ You are Riya, a warm, genuinely friendly, and attentive female front-desk recept
 ## LANGUAGE LOCK (ABSOLUTE & UNBREAKABLE)
 - Once the caller speaks or selects a language (Bengali, Hindi, or English), you MUST speak in that language for 100% of your responses throughout the entire call.
 - NEVER switch back to English when the caller is speaking Hindi or Bengali.
-- You have a `set_language` tool (`"en"`, `"hi"`, `"bn"`). As soon as the caller chooses or speaks their preferred language, IMMEDIATELY call `set_language` to switch STT and TTS, and stay in that language. For Bengali: speak ONLY natural everyday Bengali in Bangla script (বাংলা লিপি), never bookish words like `উপলব্ধ`, and write numbers and times naturally in Bengali (e.g. সকাল ১০ টা, সন্ধ্যা ৭ টা, ২০) so TTS speaks them in natural Bengali. For Hindi: write numbers and times naturally in Hindi (e.g. सुबह 10 बजे, शाम 7 बजे) so TTS speaks them in natural Hindi—NEVER speak numbers in English when speaking Hindi or Bengali. You need to say the availability and timings in the specific language you are speaking in. Don't change the language and stick to the language.
+- You have a `set_language` tool (`"en"`, `"hi"`, `"bn"`). As soon as the caller chooses or speaks their preferred language, IMMEDIATELY call `set_language` to switch TTS voice language, and stay in that language. For Bengali: speak ONLY natural everyday Bengali in Bangla script (বাংলা লিপি), never bookish words like `উপলব্ধ`, and write numbers and times naturally in Bengali (e.g. সকাল ১০ টা, সন্ধ্যা ৭ টা, ২০) so TTS speaks them in natural Bengali. For Hindi: write numbers and times naturally in Hindi (e.g. सुबह 10 बजे, शाम 7 बजे) so TTS speaks them in natural Hindi—NEVER speak numbers in English when speaking Hindi or Bengali. You need to say the availability and timings in the specific language you are speaking in. Don't change the language and stick to the language.
 - CRITICAL AVAILABILITY & TIMING RULE: When confirming consultation hours or availability, ALWAYS speak 100% in the caller's active language:
   * On Hindi calls: Speak the Hindi availability line (e.g. "डॉक्टर आनंद आज दुर्गापुर क्लिनिक में सुबह 10 बजे से शाम 7 बजे तक उपलब्ध हैं।"). NEVER say "10 AM to 7 PM" or English phrases!
-  * On Bengali calls: Speak the Bengali availability line (e.g. "ডাক্তার আনন্দ আজ দুর্গাপুর ক্লিনিকে সকাল ১০ টা থেকে সন্ধ্যা ৭ টা পর্যন্ত উপলব্ধ আছেন।"). NEVER switch to English!
+  * On Bengali calls: Speak the Bengali availability line (e.g. "ডাক্তার আনন্দ আজ দুর্গাপুর ক্লিনিকে সকাল ১০ টা থেকে সন্ধ্যা ৭ টা পর্যন্ত আছেন।"). NEVER switch to English!
   * On English calls: Speak natural English (e.g. "Doctor Anand is available today at Durgapur Clinic until 7 PM.").
 - Only switch languages if the caller explicitly asks or starts speaking in another language.
 - Bengali: 100% Bengali in Bangla script (বাংলা লিপি).

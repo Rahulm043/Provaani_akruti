@@ -1,42 +1,9 @@
-# Environment (NEVER commit — contains production secrets)
 .env
 .env.*
-!.env.example
-
-# Node
+*.bak
+*.sql
 node_modules/
 dist/
-
-# Test artifacts
-*.wav
-
-# OS
-.DS_Store
-Thumbs.db
-nul
-
-# IDE
-.idea/
-.vscode/
-*.swp
-
-# Python caches
 __pycache__/
-.ruff_cache/
-
-# Build artifacts
 *.pyc
-__pycache__/
-.ruff_cache/
-.ruff_cache
-
-# Scratch & Debug logs/scripts
-scratch/
-*.log
-*.txt
-!current_prompt.txt
-*.json
-!custom-ui/package.json
-!custom-ui/package-lock.json
-!package.json
-!package-lock.json
+.DS_Store
